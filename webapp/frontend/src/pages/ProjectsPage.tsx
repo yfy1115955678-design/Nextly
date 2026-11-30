@@ -137,7 +137,7 @@ export default function ProjectsPage() {
   return (
     <div className="page-stack">
       <PageHeader
-        step="NEXTLY 3.0 · WORKSPACE"
+        step="LOCAL WORKSPACE"
         title="项目管理"
         description="管理本地项目，并从项目进入产品概念、方案对比与版本化产品定义工作区。"
         actions={<StatusBadge tone="success">本地数据库</StatusBadge>}
@@ -219,8 +219,8 @@ export default function ProjectsPage() {
         <section className="panel-card create-project-card">
           <div className="section-title"><h2>新建项目</h2><StatusBadge tone="info">Project</StatusBadge></div>
           <form className="project-create-form" onSubmit={(event) => void submitNewProject(event)}>
-            <label>项目名称 <span>必填</span><input autoFocus value={form.name} maxLength={160} placeholder="例如：AquaPure S1" onChange={(event) => setForm({ ...form, name: event.target.value })} required /></label>
-            <label>产品品类<input value={form.category} maxLength={120} placeholder="例如：宠物饮水机" onChange={(event) => setForm({ ...form, category: event.target.value })} /></label>
+            <label>项目名称 <span>必填</span><input autoFocus value={form.name} maxLength={160} placeholder="例如：2027 新品开发" onChange={(event) => setForm({ ...form, name: event.target.value })} required /></label>
+            <label>产品品类<input value={form.category} maxLength={120} placeholder="例如：玩具、家居、小家电" onChange={(event) => setForm({ ...form, category: event.target.value })} /></label>
             <label>目标市场<input value={form.target_market} maxLength={120} placeholder="例如：US Amazon" onChange={(event) => setForm({ ...form, target_market: event.target.value })} /></label>
             <label>项目描述<textarea rows={4} maxLength={10000} value={form.description} placeholder="记录项目目标、背景或当前阶段。" onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
             <button className="primary-button" type="submit" disabled={saving || !form.name.trim()}>{saving ? '保存中…' : '创建项目'}</button>
