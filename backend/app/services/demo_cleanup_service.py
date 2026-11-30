@@ -75,6 +75,17 @@ def _project_counts(db: Session, project_id: str) -> dict[str, int]:
     }
 
 
+def _matching_app_settings(db: Session) -> list[AppSetting]:
+    rows = db.scalars(select(AppSetting)).all()
+    return [
+        row
+        for row in rows
+        if "aquapure" in row.setting_key.casefold()
+        or "aquapure s1" in row.value_json.casefold()
+        or "宠物饮水机" in row.value_json
+    ]
+
+
 def inspect_local_data() -> dict[str, Any]:
     if not settings.database_path.is_file():
         return {
@@ -96,14 +107,7 @@ def inspect_local_data() -> dict[str, Any]:
             for project in projects
         ]
 
-        setting_rows = list(db.execute(select(AppSetting.setting_key, AppSetting.value_json)).all())
-        matching_settings = [
-            key
-            for key, value in setting_rows
-            if "aquapure" in key.casefold()
-            or "aquapure" in value.casefold()
-            or "宠物饮水机" in value
-        ]
+        matching_settings = [row.setting_key for row in _matching_app_settings(db)]
 
     return {
         "database_exists": True,
@@ -181,30 +185,35 @@ def clean_aquapure_project(
                 )
             ).all()
         )
-        if not matches:
-            return {
-                "status": "not_found",
-                "project_name": AQUAPURE_PROJECT_NAME,
-                "message": "No exact AquaPure S1 project record was found. No database rows were changed.",
-            }
+        matching_settings = _matching_app_settings(db)
+
         if len(matches) > 1:
             return {
                 "status": "ambiguous",
                 "project_name": AQUAPURE_PROJECT_NAME,
                 "project_ids": [project.id for project in matches],
+                "matching_app_settings": [row.setting_key for row in matching_settings],
                 "message": "Multiple projects share the exact name. No data was changed; inspect and resolve the duplicates manually.",
             }
 
-        project = matches[0]
-        project_id = project.id
-        counts = _project_counts(db, project_id)
+        project_id = matches[0].id if matches else None
+        project_name = matches[0].name if matches else None
+        counts = _project_counts(db, project_id) if project_id else {}
+
+        if not project_id and not matching_settings:
+            return {
+                "status": "not_found",
+                "project_name": AQUAPURE_PROJECT_NAME,
+                "message": "No exact AquaPure S1 project or AquaPure-specific app setting was found. No database rows were changed.",
+            }
 
         if not apply:
             return {
                 "status": "dry_run",
                 "project_id": project_id,
-                "project_name": project.name,
+                "project_name": project_name or AQUAPURE_PROJECT_NAME,
                 "counts": counts,
+                "app_settings_to_remove": [row.setting_key for row in matching_settings],
                 "message": "Dry run only. No database rows or files were changed.",
             }
 
@@ -216,28 +225,44 @@ def clean_aquapure_project(
     # The safety backup is completed before opening the write transaction.
     backup = create_backup()
 
+    file_records: list[FileAsset] = []
+    deletable_files: list[FileAsset] = []
+    paths_to_remove: list[str] = []
+    retained_shared_files = 0
+
     with SessionLocal() as db:
-        project = db.get(Project, project_id)
-        if project is None or project.name.strip().casefold() != AQUAPURE_PROJECT_NAME.casefold():
+        project = db.get(Project, project_id) if project_id else None
+        if project_id and (
+            project is None
+            or project.name.strip().casefold() != AQUAPURE_PROJECT_NAME.casefold()
+        ):
             raise DemoCleanupError("The target project changed after inspection. No data was deleted.")
 
-        file_records = list(
-            db.scalars(select(FileAsset).where(FileAsset.project_id == project_id)).all()
-        )
-        file_ids = [record.id for record in file_records]
-        externally_referenced = _external_file_references(db, project_id, file_ids)
-        deletable_files = [record for record in file_records if record.id not in externally_referenced]
-        retained_shared_files = len(file_records) - len(deletable_files)
-        paths_to_remove = [record.stored_rel_path for record in deletable_files]
+        matching_settings = _matching_app_settings(db)
+        if project:
+            file_records = list(
+                db.scalars(select(FileAsset).where(FileAsset.project_id == project_id)).all()
+            )
+            file_ids = [record.id for record in file_records]
+            externally_referenced = _external_file_references(db, project_id, file_ids)
+            deletable_files = [
+                record for record in file_records if record.id not in externally_referenced
+            ]
+            retained_shared_files = len(file_records) - len(deletable_files)
+            paths_to_remove = [record.stored_rel_path for record in deletable_files]
 
         try:
-            db.delete(project)
-            db.flush()
+            if project:
+                db.delete(project)
+                db.flush()
 
             # FileAsset.project_id uses ON DELETE SET NULL. Delete only files
             # that are not referenced by product assets or quotes in other projects.
             for record in deletable_files:
                 db.delete(record)
+
+            for setting in matching_settings:
+                db.delete(setting)
 
             db.commit()
         except Exception:
@@ -261,12 +286,13 @@ def clean_aquapure_project(
     return {
         "status": "deleted",
         "project_id": project_id,
-        "project_name": AQUAPURE_PROJECT_NAME,
+        "project_name": project_name or AQUAPURE_PROJECT_NAME,
         "deleted_record_counts": counts,
+        "deleted_app_settings": [row.setting_key for row in matching_settings],
         "backup": backup,
         "deleted_file_records": len(deletable_files),
         "retained_shared_file_records": retained_shared_files,
         "deleted_physical_files": removed_files,
         "files_requiring_manual_review": retained_paths,
-        "message": "The exact AquaPure S1 project and its dependent business records were deleted. Database schema and migrations were not changed.",
+        "message": "AquaPure-specific local business data was deleted. Database schema and migrations were not changed.",
     }
