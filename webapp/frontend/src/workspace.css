@@ -978,3 +978,6 @@
     justify-self: start;
   }
 }
+.local-data-pill { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
+.local-data-pill i { width: 7px; height: 7px; border-radius: 50%; background: #4c9b75; }
+.local-app-shell .sidebar-footer > span { color: var(--muted); font-size: 11px; }
