@@ -156,14 +156,13 @@ def _safe_storage_file(relative_path: str) -> Path | None:
         return None
 
     candidate = settings.storage_dir / relative
-    if candidate.is_symlink():
-        return None
-
-    storage_root = settings.storage_dir.resolve()
-    resolved = candidate.resolve()
     try:
+        if candidate.is_symlink():
+            return None
+        storage_root = settings.storage_dir.resolve()
+        resolved = candidate.resolve()
         resolved.relative_to(storage_root)
-    except ValueError:
+    except (OSError, RuntimeError, ValueError):
         return None
 
     return candidate
