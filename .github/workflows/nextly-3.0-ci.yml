@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - nextly-3.0-local-first
+      - nextly-3.0-clean-workspace
 
 jobs:
   backend:
