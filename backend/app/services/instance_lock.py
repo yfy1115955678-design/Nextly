@@ -26,7 +26,7 @@ def acquire_instance_lock() -> Iterator[None]:
                 msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
             except OSError as exc:
                 raise RuntimeError(
-                    "Nextly is already running. Close the local API before restoring a backup."
+                    "Nextly is already running. Close the local API before running this maintenance command."
                 ) from exc
         else:
             import fcntl
