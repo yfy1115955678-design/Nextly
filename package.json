@@ -12,6 +12,8 @@
     "db:current": "python -m alembic -c backend/alembic.ini current",
     "db:restore": "python -m app.cli restore",
     "test:backend": "python -m pytest backend/tests",
-    "preview": "npm --prefix webapp/frontend run preview"
+    "preview": "npm --prefix webapp/frontend run preview",
+    "db:inspect-data": "python -m app.cli inspect-demo-data",
+    "db:clean-aquapure": "python -m app.cli clean-demo-data"
   }
 }
