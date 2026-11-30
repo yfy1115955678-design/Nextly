@@ -1,8 +1,5 @@
 from datetime import datetime, timezone
-from pathlib import Path
 from uuid import uuid4
-
-from sqlalchemy import select
 
 from app.core.config import settings
 from app.db.session import SessionLocal
@@ -64,7 +61,7 @@ def _add_version(db, project_id: str) -> VariantVersion:
     return version
 
 
-def test_cleanup_defaults_to_dry_run_and_preserves_schema_and_data(monkeypatch):
+def test_cleanup_defaults_to_dry_run_and_preserves_schema_and_data():
     with SessionLocal() as db:
         target = _project("AquaPure S1")
         other = _project("WATERELF 2027")
@@ -177,7 +174,7 @@ def test_cleanup_retains_file_referenced_by_another_project(monkeypatch):
         assert db.get(ProductAsset, asset_id) is not None
 
 
-def test_cleanup_requires_explicit_confirmation(monkeypatch):
+def test_cleanup_requires_explicit_confirmation():
     with SessionLocal() as db:
         target = _project("AquaPure S1")
         db.add(target)
@@ -194,6 +191,6 @@ def test_cleanup_requires_explicit_confirmation(monkeypatch):
         assert db.get(Project, target_id) is not None
 
 
-def test_cleanup_does_not_delete_when_exact_project_is_missing(monkeypatch):
+def test_cleanup_does_not_delete_when_exact_project_is_missing():
     result = cleanup.clean_aquapure_project(apply=True, confirm_project_name="AquaPure S1")
     assert result["status"] == "not_found"
