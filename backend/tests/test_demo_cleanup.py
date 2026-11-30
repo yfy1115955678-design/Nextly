@@ -3,6 +3,7 @@ from uuid import uuid4
 
 from app.core.config import settings
 from app.db.session import SessionLocal
+from app.models.app_setting import AppSetting
 from app.models.file_asset import FileAsset
 from app.models.product import ProductAsset, ProductConcept, ProductVariant, VariantVersion
 from app.models.project import Project
@@ -194,3 +195,26 @@ def test_cleanup_requires_explicit_confirmation():
 def test_cleanup_does_not_delete_when_exact_project_is_missing():
     result = cleanup.clean_aquapure_project(apply=True, confirm_project_name="AquaPure S1")
     assert result["status"] == "not_found"
+
+def test_cleanup_removes_only_aquapure_specific_app_settings_when_project_is_absent(monkeypatch):
+    setting = AppSetting(
+        setting_key="aquapure.demo",
+        value_json='{"scenario":"AquaPure S1"}',
+        updated_at=datetime.now(timezone.utc),
+    )
+    with SessionLocal() as db:
+        db.add(setting)
+        db.commit()
+
+    monkeypatch.setattr(cleanup, "create_backup", lambda: {"file_name": "safety-backup.zip"})
+
+    result = cleanup.clean_aquapure_project(
+        apply=True,
+        confirm_project_name="AquaPure S1",
+    )
+
+    assert result["status"] == "deleted"
+    assert result["deleted_app_settings"] == ["aquapure.demo"]
+
+    with SessionLocal() as db:
+        assert db.get(AppSetting, "aquapure.demo") is None
