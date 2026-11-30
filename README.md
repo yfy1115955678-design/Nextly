@@ -1,58 +1,127 @@
-# Nextly 2.0 — AI-assisted Product Development Workflow Demo
+# Nextly 3.0 — Local-first Product Development Workspace
 
-Nextly is a front-end portfolio prototype that demonstrates how AI analysis, human decisions, and shared product state can work together across a product development workflow.
+Nextly is a local-first workspace for managing product development projects, concepts, variants, definition versions, BOMs, project files, and decision records. It is designed to preserve continuity from research inputs through product definition, feasibility work, and review decisions.
 
-The core flow is:
+The current release focuses on reliable local project and product-definition workflows. Research datasets, Evidence / Finding, sample-validation workspaces, and a real AI assistant are future capabilities and are not presented as working features until implemented.
 
-**Opportunity Discovery → Market Research → Product Definition → Feasibility Validation → Review & Decision**
+## Business model
 
-## What the demo proves
+```text
+Project
+└── Concept
+    └── Variant
+        └── Version
+            ├── Product Definition
+            ├── Personas / Requirements
+            ├── Development Issues
+            ├── Experience Flows
+            ├── BOM / Supplier Quotes
+            ├── Quality Standards / Risks
+            └── Product Assets
+```
 
-The AquaPure S1 scenario contains one end-to-end change loop:
+The database schema is independent from sample business content. Removing an old demo project does not require dropping tables, recreating the database, or rerunning migrations from scratch.
 
-1. Product Definition v1 requires the whole product to be dishwasher-safe.
-2. Feasibility validation finds that the pump and PCB cannot enter a dishwasher.
-3. AI identifies the conflict, proposes a revision, and lists the affected modules.
-4. A human accepts, edits, or rejects the recommendation.
-5. Acceptance creates Product Definition v2 and synchronizes feasibility, review, overview, and the Decision Log.
-6. The user can make a conditional decision to proceed to prototyping.
+## Current capabilities
 
-AI handles analysis and impact detection. Humans retain decision authority. The workflow stores state and propagates confirmed changes.
+- Local project create, read, update, pause, and archive
+- Concept / Variant / Version management
+- Version-bound product-definition sections
+- Personas, requirements, development issues, and experience flows
+- BOM, supplier quotes, quality standards, and risks
+- Local project-file upload and product-asset links
+- SQLite persistence
+- Project-file management, backup, and restore
+- Product-definition spreadsheet export
 
-## Key product concepts
+## Architecture
 
-- Shared Project State across every route
-- Human-in-the-loop decision gates
-- Version diff from Product Definition v1 to v2
-- Clear separation of blockers, proceed conditions, and informational risks
-- Traceable decisions with rationale and downstream impact
-- Context-aware AI assistant drawer
-- Mock incremental refresh after importing market data, supplier quotes, or test reports
+- Frontend: React 18, TypeScript, React Router, Vite
+- Local API: FastAPI
+- ORM / migrations: SQLAlchemy 2.0 and Alembic
+- Database: SQLite
+- Files: local filesystem
+- Vite proxies `/api` requests to `127.0.0.1:8000`
 
-## Demo boundary
+## Run on Windows
 
-This is a front-end-only portfolio demo:
+Use Python 3.11+ and a current Node.js LTS release.
 
-- all product and market data is preloaded;
-- no real LLM is called;
-- selected files are not uploaded or transmitted;
-- file names are used only to simulate impact analysis;
-- project state is stored locally in the browser;
-- Reset Demo restores the initial conflict state.
+Install dependencies from the repository root:
 
-## Run locally
-
-```bash
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -e "./backend[dev]"
 npm --prefix webapp/frontend install
-npm --prefix webapp/frontend run dev
 ```
 
-Production build:
+Apply database migrations:
 
-```bash
-npm --prefix webapp/frontend run build
+```powershell
+npm run db:upgrade
 ```
 
-## Stack
+This applies Alembic migrations only; it does not seed a sample project.
 
-React 18, TypeScript, React Router, Vite, and CSS.
+Start the backend in terminal A:
+
+```powershell
+npm run dev:backend
+```
+
+Start the frontend in terminal B:
+
+```powershell
+npm run dev
+```
+
+Open http://127.0.0.1:5173/projects.
+
+- API health: http://127.0.0.1:8000/api/health
+- API docs: http://127.0.0.1:8000/docs
+
+## Inspect and clean legacy demo data
+
+Nextly 3.0 no longer includes the AquaPure demo workflow. On startup, the frontend removes the legacy `nextly-demo-project-state-v1` localStorage key.
+
+The current repository has no SQLite seed script that inserts an AquaPure project. If you manually created a project with that exact name in your local database, stop the local API before running maintenance commands.
+
+Inspect all local projects and AquaPure-related app-setting keys (read-only):
+
+```powershell
+npm run db:inspect-data
+```
+
+Preview the exact AquaPure S1 project and its dependent records (read-only):
+
+```powershell
+npm run db:clean-aquapure
+```
+
+After checking the preview, apply the cleanup:
+
+```powershell
+npm run db:clean-aquapure -- --apply --confirm-project-name "AquaPure S1"
+```
+
+A safety backup of the SQLite database and local files is created before deletion. The command targets only a project whose name exactly matches AquaPure S1. Other projects are preserved. Files referenced by another project are retained and detached from the deleted project. If no exact match exists, no data is deleted.
+
+Do not manually delete the whole SQLite database or the storage/backups directories. Tables, migrations, indexes, constraints, and generic application capabilities must remain intact.
+
+## Data location
+
+The default data directory is provided by `platformdirs`. On Windows it is normally under the current user's local application-data directory in `Formyself/Nextly`. Set `NEXTLY_DATA_DIR` to use a custom location.
+
+- `database/nextly.sqlite`: application data
+- `storage/`: project files
+- `backups/`: backups and staged restores
+
+## Validation
+
+```powershell
+npm run test:backend
+npm run build
+```
+
+Passing backend tests and a frontend production build do not replace browser-based Windows acceptance. Navigation, form persistence, version switching, file operations, and backup/restore still require local verification.
